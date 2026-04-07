@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WebSocket最小测试</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.js"></script>
+</head>
+<body>
+    <h1>WebSocket最小测试（完全仿照成功模式）</h1>
+    <button onclick="testConnection()">开始测试</button>
+    <button onclick="clearLogs()">清空日志</button>
+    <div id="logs" style="background: #f5f5f5; padding: 10px; margin: 10px 0; max-height: 400px; overflow-y: auto;"></div>
+
+    <script>
+        const token = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJmcmVzaCI6ZmFsc2UsImlhdCI6MTczNTY4NjY1NSwianRpIjoiZDE2NTI4ZGQtZDMwYi00M2Q2LTg4MDAtZjc1NTg2ZGVkZGI1IiwidHlwZSI6ImFjY2VzcyIsInN1YiI6IjE4Ni4xNjcuMTI0LjE5IiwibmJmIjoxNzM1Njg2NjU1LCJjc3JmIjoiM2YyYzI0NTktODQzMi00ZjVlLTk1ZGQtZTRjNWM5ZWIzMTQ2IiwiZXhwIjoxNzM1NzczMDU1fQ.0VZVvI8K8qI0wXkXkXkXkXkXkXkXkXkXk';
+        const deviceSn = 'test_device_001';
+        let socket = null;
+
+        function addLog(message, type = 'info') {
+            const div = document.createElement('div');
+            div.style.cssText = `margin: 5px 0; padding: 5px; border-bottom: 1px solid #ddd;`;
+            div.innerHTML = `[${new Date().toLocaleTimeString()}] ${message}`;
+            document.getElementById('logs').prepend(div);
+        }
+
+        function clearLogs() {
+            document.getElementById('logs').innerHTML = '';
+        }
+
+        function testConnection() {
+            clearLogs();
+            addLog('=== 开始最小化Socket.IO测试 ===', 'system');
+
+            try {
+                // 1. 创建连接（完全仿照成功模式）
+                socket = io('http://localhost:5000', {
+                    transports: ['websocket', 'polling'],
+                    timeout: 10000,
+                    forceNew: true,
+                    reconnection: true,
+                    reconnectionAttempts: 5,
+                    reconnectionDelay: 1000,
+                    query: { token: token }
+                });
+
+                // 2. 连接成功
+                socket.on('connect', () => {
+                    addLog('✅ 连接成功！', 'success');
+                    socket.emit('authenticate', { token: token });
+                });
+
+                // 3. 认证成功
+                socket.on('authenticated', (data) => {
+                    addLog('✅ 认证成功！', 'success');
+                    addLog('发送订阅设备: ' + deviceSn, 'info');
+                    socket.emit('subscribe_device', deviceSn);
+                });
+
+                // 🔥 4. 关键：监听user_device_update（这是成功模式的核心）
+                socket.on('user_device_update', (data) => {
+                    addLog('🔥 收到user_device_update事件！', 'data');
+                    addLog('设备SN: ' + data.device_sn, 'data');
+                    addLog('设备名称: ' + data.device_name, 'data');
+                    addLog('更新类型: ' + data.update_type, 'data');
+                    addLog('完整数据: ' + JSON.stringify(data, null, 2), 'data');
+                });
+
+                // 5. 订阅确认
+                socket.on('subscribed', (data) => {
+                    addLog('✅ 订阅成功: ' + JSON.stringify(data), 'success');
+                });
+
+                // 6. 错误处理
+                socket.on('connect_error', (error) => {
+                    addLog('❌ 连接错误: ' + error.message, 'error');
+                });
+
+                socket.on('disconnect', (reason) => {
+                    addLog('🔗 断开连接: ' + reason, 'warning');
+                });
+
+                socket.on('error', (data) => {
+                    addLog('❌ 错误: ' + JSON.stringify(data), 'error');
+                });
+
+                addLog('事件监听器设置完成，等待数据...', 'info');
+
+            } catch (error) {
+                addLog('❌ 测试失败: ' + error.message, 'error');
+            }
+        }
+
+        // 自动开始测试
+        setTimeout(testConnection, 1000);
+    </script>
+</body>
+</html>

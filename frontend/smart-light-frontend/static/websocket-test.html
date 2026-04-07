@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket测试中心</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .section {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .section h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-warning {
+            background: #ffc107;
+            color: black;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .status {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            font-weight: 600;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status.warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+
+        .token-display {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-family: monospace;
+            font-size: 14px;
+            word-break: break-all;
+        }
+
+        .log-container {
+            background: #1e1e1e;
+            color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .log-item {
+            margin-bottom: 8px;
+            padding: 5px;
+            border-radius: 4px;
+        }
+
+        .log-item.success {
+            background: rgba(40, 167, 69, 0.2);
+            color: #28a745;
+        }
+
+        .log-item.error {
+            background: rgba(220, 53, 69, 0.2);
+            color: #dc3545;
+        }
+
+        .log-item.info {
+            background: rgba(23, 162, 184, 0.2);
+            color: #17a2b8;
+        }
+
+        .log-item.warning {
+            background: rgba(255, 193, 7, 0.2);
+            color: #ffc107;
+        }
+
+        .progress {
+            background: #e9ecef;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .section {
+                padding: 20px;
+            }
+            
+            .button-group {
+                flex-direction: column;
+            }
+            
+            .btn {
+                width: 100%;
+                margin-right: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔌 WebSocket测试中心</h1>
+            <p>Token认证与设备通信测试</p>
+        </div>
+
+        <!-- 登录部分 -->
+        <div class="section">
+            <h2>1. 用户登录</h2>
+            <div class="form-group">
+                <label>邮箱:</label>
+                <input type="email" id="email" value="306859079@qq.com" placeholder="请输入邮箱">
+            </div>
+            <div class="form-group">
+                <label>密码:</label>
+                <input type="password" id="password" value="123456" placeholder="请输入密码">
+            </div>
+            <button class="btn btn-primary" onclick="login()">邮箱登录获取Token</button>
+            <div id="token-display" class="token-display" style="display: none;">
+                <strong>Token:</strong> <span id="token-text"></span>
+            </div>
+        </div>
+
+        <!-- WebSocket连接 -->
+        <div class="section">
+            <h2>2. WebSocket连接</h2>
+            <div class="button-group">
+                <button class="btn btn-success" onclick="connectWebSocket()" id="connect-btn" disabled>连接WebSocket</button>
+                <button class="btn btn-danger" onclick="disconnectWebSocket()" id="disconnect-btn" disabled>断开连接</button>
+            </div>
+            <div id="connection-status" class="status error">未连接</div>
+        </div>
+
+        <!-- 认证部分 -->
+        <div class="section">
+            <h2>3. WebSocket认证</h2>
+            <button class="btn btn-info" onclick="authenticateWithToken()" id="auth-btn" disabled>使用Token认证</button>
+            <div id="auth-status" class="status error">未认证</div>
+        </div>
+
+        <!-- 设备订阅 -->
+        <div class="section">
+            <h2>4. 设备订阅</h2>
+            <div class="form-group">
+                <label>设备SN:</label>
+                <input type="text" id="device-sn" value="ESP8266_ECFABCD4FBB2" placeholder="设备序列号">
+            </div>
+            <div class="button-group">
+                <button class="btn btn-warning" onclick="subscribeDevice()" id="subscribe-device-btn" disabled>订阅设备</button>
+                <button class="btn btn-warning" onclick="subscribeUser()" id="subscribe-user-btn" disabled>订阅用户设备</button>
+            </div>
+        </div>
+
+        <!-- 一键测试 -->
+        <div class="section">
+            <h2>🚀 一键测试</h2>
+            <button class="btn btn-success" onclick="runFullTest()" id="full-test-btn">一键测试完整流程</button>
+            <button class="btn btn-secondary" onclick="simulateDeviceData()">模拟设备数据</button>
+            <div id="test-progress" class="progress" style="display: none;"></div>
+        </div>
+
+        <!-- 日志显示 -->
+        <div class="section">
+            <h2>📋 运行日志</h2>
+            <button class="btn btn-small" onclick="clearLog()" style="margin-bottom: 15px;">清空日志</button>
+            <div id="log-container" class="log-container">
+                <div class="log-item info">页面加载完成，准备开始测试...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let token = null;
+        let socket = null;
+        let socketConnected = false;
+        let authenticated = false;
+
+        function addLog(message, type = 'info') {
+            const logContainer = document.getElementById('log-container');
+            const logItem = document.createElement('div');
+            logItem.className = `log-item ${type}`;
+            const time = new Date().toLocaleTimeString();
+            logItem.innerHTML = `<span style="color: #888;">[${time}]</span> ${message}`;
+            logContainer.insertBefore(logItem, logContainer.firstChild);
+            
+            // 限制日志数量
+            while (logContainer.children.length > 100) {
+                logContainer.removeChild(logContainer.lastChild);
+            }
+        }
+
+        function clearLog() {
+            document.getElementById('log-container').innerHTML = '<div class="log-item info">日志已清空...</div>';
+        }
+
+        async function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            if (!email || !password) {
+                addLog('请输入邮箱和密码', 'error');
+                return;
+            }
+
+            addLog(`正在登录: ${email}`);
+
+            try {
+                const response = await fetch('http://localhost:5000/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const result = await response.json();
+                addLog(`登录响应: ${JSON.stringify(result)}`);
+
+                if (result.code === 200) {
+                    token = result.data.token;
+                    localStorage.setItem('token', token);
+                    
+                    document.getElementById('token-text').textContent = token.substring(0, 50) + '...';
+                    document.getElementById('token-display').style.display = 'block';
+                    document.getElementById('connect-btn').disabled = false;
+                    
+                    addLog(`登录成功 - 用户ID: ${result.data.user_id}`, 'success');
+                    addLog(`Token已获取，长度: ${token.length}`);
+                } else {
+                    addLog(`登录失败: ${result.message}`, 'error');
+                }
+            } catch (error) {
+                addLog(`登录错误: ${error.message}`, 'error');
+            }
+        }
+
+        function connectWebSocket() {
+            if (!token) {
+                addLog('请先登录获取Token', 'error');
+                return;
+            }
+
+            try {
+                addLog('正在连接WebSocket...');
+                // 使用Socket.IO客户端连接
+                socket = io('http://localhost:5000', {
+                    auth: { token: token },
+                    transports: ['websocket', 'polling']
+                });
+
+                socket.on('connect', function() {
+                    socketConnected = true;
+                    updateConnectionStatus();
+                    addLog('WebSocket连接成功', 'success');
+                    
+                    // 连接成功后启用相关按钮
+                    document.getElementById('auth-btn').disabled = false;
+                    document.getElementById('disconnect-btn').disabled = false;
+                });
+
+                socket.on('authenticated', function(data) {
+                    authenticated = true;
+                    updateAuthStatus();
+                    document.getElementById('subscribe-device-btn').disabled = false;
+                    document.getElementById('subscribe-user-btn').disabled = false;
+                    addLog('WebSocket认证成功: ' + JSON.stringify(data), 'success');
+                });
+
+                socket.on('device_update', function(data) {
+                    addLog(`收到设备更新: ${JSON.stringify(data)}`, 'info');
+                });
+
+                socket.on('user_device_update', function(data) {
+                    addLog(`收到用户设备更新: ${JSON.stringify(data)}`, 'info');
+                });
+
+                socket.on('disconnect', function() {
+                    socketConnected = false;
+                    authenticated = false;
+                    updateConnectionStatus();
+                    updateAuthStatus();
+                    addLog('WebSocket连接关闭', 'warning');
+                    
+                    // 禁用相关按钮
+                    document.getElementById('auth-btn').disabled = true;
+                    document.getElementById('disconnect-btn').disabled = true;
+                    document.getElementById('subscribe-device-btn').disabled = true;
+                    document.getElementById('subscribe-user-btn').disabled = true;
+                });
+
+                socket.on('connect_error', function(error) {
+                    addLog(`WebSocket连接错误: ${error}`, 'error');
+                });
+
+            } catch (error) {
+                addLog(`WebSocket连接错误: ${error.message}`, 'error');
+            }
+        }
+
+        function disconnectWebSocket() {
+            if (socket) {
+                socket.disconnect();
+                socket = null;
+            }
+        }
+
+        function authenticateWithToken() {
+            if (!socketConnected || !token) {
+                addLog('请先连接WebSocket并获取token', 'error');
+                return;
+            }
+
+            socket.emit('authenticate', { token: token });
+            addLog('发送认证请求...', 'info');
+        }
+
+        function subscribeDevice() {
+            if (!socketConnected || !authenticated) {
+                addLog('请输入设备SN并连接WebSocket', 'error');
+                return;
+            }
+
+            const deviceSN = document.getElementById('device-sn').value;
+            if (!deviceSN) {
+                addLog('请输入设备SN', 'error');
+                return;
+            }
+
+            socket.emit('subscribe_device', deviceSN);
+            addLog(`订阅设备: ${deviceSN}`, 'info');
+        }
+
+        function subscribeUser() {
+            if (!socketConnected || !authenticated) {
+                addLog('请先登录并连接WebSocket', 'error');
+                return;
+            }
+
+            socket.emit('subscribe_user_devices');
+            addLog('订阅用户所有设备', 'info');
+        }
+
+        async function runFullTest() {
+            document.getElementById('full-test-btn').disabled = true;
+            document.getElementById('test-progress').style.display = 'block';
+            
+            try {
+                document.getElementById('test-progress').textContent = '1. 正在登录...';
+                await login();
+                
+                if (!token) {
+                    throw new Error('登录失败，无法获取token');
+                }
+                
+                document.getElementById('test-progress').textContent = '2. 连接WebSocket...';
+                connectWebSocket();
+                
+                // 等待连接
+                await new Promise((resolve, reject) => {
+                    const timeout = setTimeout(() => reject(new Error('连接超时')), 5000);
+                    const checkConnection = () => {
+                        if (socketConnected) {
+                            clearTimeout(timeout);
+                            resolve();
+                        } else {
+                            setTimeout(checkConnection, 500);
+                        }
+                    };
+                    checkConnection();
+                });
+                
+                document.getElementById('test-progress').textContent = '3. WebSocket认证...';
+                authenticateWithToken();
+                
+                // 等待认证
+                await new Promise((resolve, reject) => {
+                    const timeout = setTimeout(() => reject(new Error('认证超时')), 3000);
+                    const checkAuth = () => {
+                        if (authenticated) {
+                            clearTimeout(timeout);
+                            resolve();
+                        } else {
+                            setTimeout(checkAuth, 500);
+                        }
+                    };
+                    checkAuth();
+                });
+                
+                document.getElementById('test-progress').textContent = '✅ 测试完成！所有步骤成功';
+                addLog('一键测试完成！', 'success');
+                
+            } catch (error) {
+                document.getElementById('test-progress').textContent = `❌ 测试失败: ${error.message}`;
+                addLog(`一键测试失败: ${error.message}`, 'error');
+            } finally {
+                document.getElementById('full-test-btn').disabled = false;
+            }
+        }
+
+        function simulateDeviceData() {
+            const sensorData = {
+                device_sn: document.getElementById('device-sn').value || 'ESP8266_ECFABCD4FBB2',
+                type: 'sensor_data',
+                sensors: {
+                    temperature: Math.round((20 + Math.random() * 10) * 10) / 10,
+                    humidity: Math.round((40 + Math.random() * 20) * 10) / 10,
+                    light_level: Math.round(100 + Math.random() * 500)
+                },
+                timestamp: new Date().toISOString()
+            };
+            
+            const lightData = {
+                device_sn: document.getElementById('device-sn').value || 'ESP8266_ECFABCD4FBB2',
+                type: 'light_state',
+                light: {
+                    isOn: Math.random() > 0.5,
+                    brightnessPercent: Math.round(20 + Math.random() * 80),
+                    mode: Math.floor(Math.random() * 3) + 1
+                },
+                timestamp: new Date().toISOString()
+            };
+            
+            addLog(`📊 模拟传感器数据: ${JSON.stringify(sensorData.sensors)}`, 'success');
+            addLog(`💡 模拟灯光状态: ${JSON.stringify(lightData.light)}`, 'success');
+        }
+
+        function updateConnectionStatus() {
+            const status = document.getElementById('connection-status');
+            if (socketConnected) {
+                status.textContent = 'WebSocket已连接';
+                status.className = 'status success';
+            } else {
+                status.textContent = '未连接';
+                status.className = 'status error';
+            }
+        }
+
+        function updateAuthStatus() {
+            const status = document.getElementById('auth-status');
+            if (authenticated) {
+                status.textContent = '认证成功';
+                status.className = 'status success';
+            } else if (socketConnected) {
+                status.textContent = '未认证';
+                status.className = 'status error';
+            } else {
+                status.textContent = '请先连接WebSocket';
+                status.className = 'status warning';
+            }
+        }
+
+        // 页面加载时恢复token
+        window.addEventListener('load', function() {
+            const savedToken = localStorage.getItem('token');
+            if (savedToken) {
+                token = savedToken;
+                document.getElementById('token-text').textContent = token.substring(0, 50) + '...';
+                document.getElementById('token-display').style.display = 'block';
+                document.getElementById('connect-btn').disabled = false;
+                addLog('已从本地存储恢复token');
+            }
+        });
+    </script>
+</body>
+</html>

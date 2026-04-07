@@ -1,0 +1,74 @@
+{
+  "pages": [
+    {
+      "path": "pages/login/login",
+      "style": {
+        "navigationBarTitleText": "登录"
+      }
+    },
+    {
+      "path": "pages/register/register",
+      "style": {
+        "navigationBarTitleText": "注册"
+      }
+    },
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "光联小站"
+      }
+    },
+    {
+      "path": "pages/control/control",
+      "style": {
+        "navigationBarTitleText": "设备控制"
+      }
+    },
+    {
+      "path": "pages/management/manage",
+      "style": {
+        "navigationBarTitleText": "设备管理"
+      }
+    },
+    {
+      "path": "pages/management/add",
+      "style": {
+        "navigationBarTitleText": "添加设备"
+      }
+    },
+    {
+      "path": "pages/data/monitor",
+      "style": {
+        "navigationBarTitleText": "数据中心"
+      }
+    },
+    {
+      "path": "pages/profile/profile",
+      "style": {
+        "navigationBarTitleText": "我的"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "光联小站",
+    "navigationBarBackgroundColor": "#ffffff",
+    "backgroundColor": "#f5f5f5"
+  },
+  "tabBar": {
+    "color": "#7A7E83",
+    "selectedColor": "#f97316",
+    "borderStyle": "black",
+    "backgroundColor": "#ffffff",
+    "height": "56px", 
+    "fontSize": "12px",
+    "iconFontSize": "20px", 
+    "spacing": "2px",
+    "list": [
+      {        "pagePath": "pages/index/index", 
+             "text": "首页",        "iconPath": "/static/index.png",        "selectedIconPath": "/static/index.png"      },
+                   {        "pagePath": "pages/control/control",        "text": "设备",        "iconPath": "/static/control.png",        "selectedIconPath": "/static/control.png"      },      {        "pagePath": "pages/data/monitor",        "text": "数据",        "iconPath": "/static/monitor.png",        "selectedIconPath": "/static/monitor.png"      },      {        "pagePath": "pages/management/manage",        "text": "管理",        "iconPath": "/static/manage.png",        "selectedIconPath": "/static/manage.png"      },      {        "pagePath": "pages/profile/profile",        "text": "我的",        "iconPath": "/static/profile.png",        "selectedIconPath": "/static/profile.png"      }
+    ]
+  },
+  "uniIdRouter": {}
+}

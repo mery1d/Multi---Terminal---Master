@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WebSocket测试页面</title>
+    <meta charset="utf-8">
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .connected { background-color: #d4edda; color: #155724; }
+        .disconnected { background-color: #f8d7da; color: #721c24; }
+        .log { background-color: #f8f9fa; padding: 10px; margin: 10px 0; border: 1px solid #dee2e6; }
+        button { padding: 10px 20px; margin: 5px; }
+    </style>
+</head>
+<body>
+    <h1>WebSocket连接测试</h1>
+    
+    <div id="status" class="status disconnected">
+        连接状态：未连接
+    </div>
+    
+    <button onclick="testConnection()">测试连接</button>
+    <button onclick="sendTestMessage()">发送测试消息</button>
+    <button onclick="clearLog()">清空日志</button>
+    
+    <div id="log" class="log">
+        <strong>日志：</strong><br>
+    </div>
+
+    <script>
+        const socket = io('http://localhost:5000', {
+            transports: ['websocket'],
+            query: { token: 'your-test-token' }
+        });
+
+        const statusEl = document.getElementById('status');
+        const logEl = document.getElementById('log');
+
+        function addLog(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            logEl.innerHTML += `[${timestamp}] ${message}<br>`;
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        socket.on('connect', () => {
+            statusEl.textContent = '连接状态：已连接';
+            statusEl.className = 'status connected';
+            addLog('✅ WebSocket连接成功');
+        });
+
+        socket.on('disconnect', () => {
+            statusEl.textContent = '连接状态：已断开';
+            statusEl.className = 'status disconnected';
+            addLog('❌ WebSocket连接断开');
+        });
+
+        socket.on('user_device_update', (data) => {
+            addLog(`📱 收到设备更新: ${JSON.stringify(data)}`);
+        });
+
+        socket.on('device_update', (data) => {
+            addLog(`📱 收到特定设备更新: ${JSON.stringify(data)}`);
+        });
+
+        function testConnection() {
+            addLog(`连接状态: ${socket.connected ? '已连接' : '未连接'}`);
+            addLog(`Socket ID: ${socket.id || '无'}`);
+        }
+
+        function sendTestMessage() {
+            if (socket.connected) {
+                socket.emit('subscribe_device', { device_sn: 'test-device-001' });
+                addLog('📤 发送订阅设备消息');
+            } else {
+                addLog('❌ 未连接，无法发送消息');
+            }
+        }
+
+        function clearLog() {
+            logEl.innerHTML = '<strong>日志：</strong><br>';
+        }
+
+        // 初始状态
+        addLog('🌐 WebSocket客户端初始化...');
+    </script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>原生WebSocket测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            text-align: center;
+            font-weight: bold;
+        }
+        .connected { background: #d4edda; color: #155724; }
+        .disconnected { background: #f8d7da; color: #721c24; }
+        .connecting { background: #fff3cd; color: #856404; }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        .log {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            padding: 10px;
+            height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .log-item {
+            margin: 5px 0;
+            padding: 5px;
+            border-left: 3px solid #007bff;
+            background: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>原生WebSocket测试</h1>
+        
+        <div class="status" id="connectionStatus">未连接</div>
+        
+        <div>
+            <button onclick="connectWebSocket()" id="connectBtn">连接</button>
+            <button onclick="disconnectWebSocket()" id="disconnectBtn" disabled>断开</button>
+            <button onclick="clearLog()">清空日志</button>
+        </div>
+        
+        <div>
+            <h3>统计信息</h3>
+            <p>接收消息数: <span id="messageCount">0</span></p>
+            <p>最后接收时间: <span id="lastMessageTime">-</span></p>
+        </div>
+        
+        <div>
+            <h3>实时日志</h3>
+            <div class="log" id="log"></div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let messageCount = 0;
+
+        function addLog(message, type = 'info') {
+            const log = document.getElementById('log');
+            const item = document.createElement('div');
+            item.className = 'log-item';
+            
+            const timestamp = new Date().toLocaleTimeString();
+            item.innerHTML = `<strong>[${timestamp}]</strong> ${message}`;
+            
+            log.appendChild(item);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        function connectWebSocket() {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                addLog('WebSocket已连接');
+                return;
+            }
+
+            addLog('正在连接WebSocket...');
+            document.getElementById('connectionStatus').textContent = '连接中...';
+            document.getElementById('connectionStatus').className = 'status connecting';
+
+            // 连接到原生WebSocket端点
+            ws = new WebSocket('ws://localhost:5000/ws');
+
+            ws.onopen = function(event) {
+                document.getElementById('connectionStatus').textContent = '已连接';
+                document.getElementById('connectionStatus').className = 'status connected';
+                document.getElementById('connectBtn').disabled = true;
+                document.getElementById('disconnectBtn').disabled = false;
+                addLog('✅ WebSocket连接成功');
+                
+                // 开始定时发送测试数据
+                startTest();
+            };
+
+            ws.onmessage = function(event) {
+                messageCount++;
+                document.getElementById('messageCount').textContent = messageCount;
+                document.getElementById('lastMessageTime').textContent = new Date().toLocaleTimeString();
+                addLog(`📨 收到消息: ${event.data}`);
+            };
+
+            ws.onclose = function(event) {
+                document.getElementById('connectionStatus').textContent = '未连接';
+                document.getElementById('connectionStatus').className = 'status disconnected';
+                document.getElementById('connectBtn').disabled = false;
+                document.getElementById('disconnectBtn').disabled = true;
+                addLog(`🔌 连接关闭 (代码: ${event.code}, 原因: ${event.reason})`);
+            };
+
+            ws.onerror = function(error) {
+                document.getElementById('connectionStatus').textContent = '连接错误';
+                document.getElementById('connectionStatus').className = 'status disconnected';
+                addLog('❌ WebSocket错误');
+            };
+        }
+
+        function disconnectWebSocket() {
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+        }
+
+        function clearLog() {
+            document.getElementById('log').innerHTML = '';
+        }
+
+        function startTest() {
+            // 这里可以添加向后端发送开始测试的指令
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send('start_test');
+                addLog('🚀 开始测试 - 请求后端发送数据');
+            }
+        }
+
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            addLog('页面加载完成，准备连接WebSocket...');
+        });
+
+        // 页面关闭时断开连接
+        window.addEventListener('beforeunload', function() {
+            if (ws) {
+                ws.close();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket连接测试</title>
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        .status {
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            font-weight: bold;
+            text-align: center;
+            font-size: 18px;
+        }
+        .connected { 
+            background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%);
+            color: #155724; 
+        }
+        .disconnected { 
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            color: #721c24; 
+        }
+        .connecting { 
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            color: #856404; 
+        }
+        button {
+            padding: 12px 30px;
+            margin: 10px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+        .connect-btn { 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; 
+        }
+        .connect-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .disconnect-btn { 
+            background: linear-gradient(135deg, #ff6b6b 0%, #ffa726 100%);
+            color: white; 
+        }
+        .disconnect-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .messages {
+            max-height: 500px; /* ✅ 加大日志框 */
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 15px;
+            background: white;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        .message {
+            margin: 8px 0;
+            padding: 10px;
+            border-radius: 8px;
+            background: #e3f2fd;
+            border-left: 4px solid #2196f3;
+        }
+        .error { background: #ffebee; border-left-color: #f44336; }
+        .success { background: #e8f5e8; border-left-color: #4caf50; }
+        .user-input {
+            margin: 20px 0;
+        }
+        .user-input label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .user-input input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 style="text-align: center; color: #333; margin-bottom: 30px;">🔌 WebSocket连接测试</h1>
+        
+        <div class="user-input">
+            <label for="tokenInput">Token:</label>
+            <input type="text" id="tokenInput" placeholder="输入Token进行测试" maxlength="1000">
+        </div>
+
+        <div style="text-align: center; margin: 20px 0;">
+            <button class="connect-btn" onclick="connectWebSocket()">🔗 建立连接</button>
+            <button class="disconnect-btn" onclick="disconnectWebSocket()">❌ 断开连接</button>
+            <button onclick="testLatency()" style="padding: 12px 30px; margin: 10px; border: none; border-radius: 25px; cursor: pointer; font-size: 16px; background: linear-gradient(135deg, #36d1dc 0%, #5b86e5 100%); color: white;">⚡ 测试延迟</button>
+        </div>
+
+        <div id="connectionStatus" class="status disconnected">
+            ❌ 未连接
+        </div>
+
+        <div class="messages">
+            <h4>📋 消息日志</h4>
+            <div id="messageLog"></div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let reconnectAttempts = 0;
+        const maxReconnectAttempts = 5;
+        const reconnectDelay = 3000; // 3秒重连间隔
+
+        function addMessage(text, type = 'info') {
+            const log = document.getElementById('messageLog');
+            const message = document.createElement('div');
+            message.className = `message ${type}`;
+            message.innerHTML = `<strong>[${new Date().toLocaleTimeString()}]</strong> ${text}`;
+            // ✅ 新消息放在最前面
+            if (log.firstChild) {
+                log.insertBefore(message, log.firstChild);
+            } else {
+                log.appendChild(message);
+            }
+        }
+
+        function updateStatus(status, text) {
+            const statusDiv = document.getElementById('connectionStatus');
+            statusDiv.className = `status ${status}`;
+            statusDiv.innerHTML = text;
+        }
+
+        function connectWebSocket() {
+            const token = document.getElementById('tokenInput').value;
+            if (!token) {
+                alert('请输入Token！');
+                return;
+            }
+
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                addMessage('已经连接，无需重复连接', 'warning');
+                return;
+            }
+
+            try {
+                updateStatus('connecting', '⏳ 正在连接...');
+                addMessage(`正在连接到 ws://192.168.1.8:5001 使用Token`);
+
+                ws = new WebSocket("ws://localhost:5001");
+
+                ws.onopen = function() {
+                    updateStatus('connected', '✅ 已连接');
+                    const connectTime = new Date().toLocaleTimeString();
+                    console.log('🔌 WebSocket连接已建立:', {
+                        time: connectTime,
+                        url: ws.url,
+                        readyState: ws.readyState
+                    });
+                    addMessage(`🔌 WebSocket连接成功！ (${connectTime})`, 'success');
+
+                    ws.send(JSON.stringify({ token: token }));
+                    console.log('➡️ Token已发送:', token.substring(0, 20) + '...');
+                    addMessage(`➡️ Token已发送 (${new Date().toLocaleTimeString()})`);
+                };
+
+                ws.onmessage = function(event) {
+                    try {
+                        const message = JSON.parse(event.data);
+                        const now = new Date();
+                        const timestamp = now.toLocaleTimeString() + '.' + now.getMilliseconds().toString().padStart(3, '0');
+                        
+                        // 控制台输出
+                        console.log('📨 收到WebSocket消息:', {
+                            time: timestamp,
+                            data: message,
+                            raw: event.data
+                        });
+                        
+                        // 页面显示
+                        let displayText = `<strong>⏰ ${timestamp}</strong><br>`;
+                        let delayInfo = '';
+                        let serverTimestamp = null;
+                        
+                        // 检查各种可能的时间戳字段
+                        if (message.ts && typeof message.ts === 'number') {
+                            serverTimestamp = message.ts;
+                        } else if (message.timestamp && typeof message.timestamp === 'number') {
+                            serverTimestamp = message.timestamp;
+                        } else if (message.d && message.d.ts) {
+                            serverTimestamp = message.d.ts;
+                        }
+                        
+                        // 如果找到服务器时间戳，计算延迟
+                        if (serverTimestamp !== null) {
+                            const delay = Date.now() - serverTimestamp;
+                            delayInfo = `<br>⚡ 延迟: ${delay}ms`;
+                        }
+                        
+                        if (message.type === 'data') {
+                            displayText += `📊 数据推送: ${JSON.stringify(message.d)}${delayInfo}`;
+                        } else if (message.t === 'data') {
+                            displayText += `📊 数据推送: ${JSON.stringify(message.d)}${delayInfo}`;
+                        } else if (message.t === 'test') {
+                            displayText += `🧪 测试消息: ${JSON.stringify(message.d)}${delayInfo}`;
+                        } else if (message.type === 'pong' || message.type === 'ping') {
+                            displayText += `🏓 ${message.type === 'pong' ? 'Pong' : 'Ping'}消息${delayInfo}`;
+                        } else if (message.device_sn) {
+                            displayText += `📱 设备消息: ${JSON.stringify(message)}${delayInfo}`;
+                        } else {
+                            displayText += `📋 ${JSON.stringify(message)}${delayInfo}`;
+                        }
+                        
+                        addMessage(displayText, 'success');
+                        
+                    } catch (e) {
+                        console.log('📄 收到原始消息:', event.data);
+                        addMessage(`📄 原始消息: ${event.data}`, 'info');
+                    }
+                };
+
+                ws.onclose = function(event) {
+                    updateStatus('disconnected', '❌ 已断开');
+                    const closeTime = new Date().toLocaleTimeString();
+                    console.log('❌ WebSocket连接关闭:', {
+                        time: closeTime,
+                        code: event.code,
+                        reason: event.reason || '无',
+                        wasClean: event.wasClean
+                    });
+                    addMessage(`❌ 连接已关闭 (${closeTime})<br>代码: ${event.code}, 原因: ${event.reason || '无'}`, 'error');
+                    
+                    // 自动重连（非用户主动断开）
+                    if (event.code !== 1000 && reconnectAttempts < maxReconnectAttempts) {
+                        setTimeout(() => {
+                            reconnectAttempts++;
+                            console.log(`🔄 尝试第${reconnectAttempts}次重连...`);
+                            addMessage(`🔄 尝试第${reconnectAttempts}次重连...`, 'warning');
+                            connectWebSocket();
+                        }, reconnectDelay);
+                    } else {
+                        reconnectAttempts = 0;
+                    }
+                };
+
+                ws.onerror = function(error) {
+                    updateStatus('disconnected', '❌ 连接错误');
+                    const errorTime = new Date().toLocaleTimeString();
+                    console.error('❌ WebSocket错误:', {
+                        time: errorTime,
+                        error: error,
+                        readyState: ws.readyState
+                    });
+                    addMessage(`❌ WebSocket错误 (${errorTime})`, 'error');
+                };
+
+            } catch (error) {
+                updateStatus('disconnected', '❌ 连接失败');
+                addMessage('连接失败: ' + error.message, 'error');
+            }
+        }
+
+        function disconnectWebSocket() {
+            if (ws) {
+                if (ws.readyState === WebSocket.OPEN) {
+                    ws.close(1000, '用户主动断开');
+                    reconnectAttempts = 0; // 重置重连计数
+                    addMessage('主动断开连接', 'info');
+                }
+                ws = null;
+            } else {
+                addMessage('没有活动的连接', 'warning');
+            }
+        }
+
+        function getConnectionStatus() {
+            if (!ws) return '未创建';
+            switch (ws.readyState) {
+                case WebSocket.CONNECTING: return '连接中';
+                case WebSocket.OPEN: return '已连接';
+                case WebSocket.CLOSING: return '关闭中';
+                case WebSocket.CLOSED: return '已关闭';
+                default: return '未知';
+            }
+        }
+
+        // 定期状态检查
+        setInterval(() => {
+            if (ws) {
+                console.log('📊 WebSocket状态:', {
+                    readyState: getConnectionStatus(),
+                    bufferedAmount: ws.bufferedAmount,
+                    url: ws.url
+                });
+            }
+        }, 10000); // 每10秒检查一次
+
+        // 延迟测试功能
+        function testLatency() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert('请先建立WebSocket连接！');
+                return;
+            }
+
+            const testData = {
+                type: 'ping_test',
+                timestamp: Date.now(),
+                data: '延迟测试数据'
+            };
+
+            console.log('🚀 开始延迟测试...');
+            addMessage('🚀 开始延迟测试...', 'info');
+
+            // 发送测试消息
+            const startTime = Date.now();
+            ws.send(JSON.stringify(testData));
+            
+            console.log('📤 测试消息已发送:', testData);
+            addMessage(`📤 测试消息已发送 (${new Date().toLocaleTimeString()})`, 'info');
+        }
+
+        window.addEventListener('load', function() {
+            addMessage('测试页面已加载，请输入Token并点击"建立连接"');
+        });
+
+        window.addEventListener('beforeunload', function() {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.close();
+            }
+        });
+    </script>
+</body>
+</html>

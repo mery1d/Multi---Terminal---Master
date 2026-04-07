@@ -1,0 +1,60 @@
+# Dependency directories
+node_modules/
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# Build outputs
+dist/
+unpackage/
+build/
+
+# IDE files
+.idea/
+.vscode/
+.hbuilderx/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Log files
+logs
+*.log
+
+# Database files
+*.db
+*.sqlite
+
+# Backup files
+*.bak
+*.backup
+
+# Python files
+__pycache__/
+*.pyc
+
+# Flask files
+instance/
+migrations/
+
+# Temporary files
+*.tmp
+*.temp
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea/*
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
